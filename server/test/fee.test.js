@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateFee, calculateTransferTotals } from '../fee.js';
+import { calculateFee, calculateTransferTotals } from '../src/fee.js';
 
 describe('calculateFee', () => {
   it('returns the expected fees for all prompt test cases', () => {

@@ -1,8 +1,8 @@
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import app from '../app.js';
-import pool from '../db.js';
+import app from '../src/app.js';
+import pool from '../src/db.js';
 
 const createdTransferIds = [];
 
