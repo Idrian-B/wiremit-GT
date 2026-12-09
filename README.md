@@ -1,4 +1,4 @@
-# Wiremit Transfers Service (v1)
+# Wiremit-GT
 
 First version of Wiremit's USD transfers service built with **Node.js (Express)** and **PostgreSQL**. Customers can send USD transfers between **\$10.00 and \$1,000.00** to their saved recipients, with a fee of **3% (minimum \$2.00)**.
 
