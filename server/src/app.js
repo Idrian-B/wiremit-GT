@@ -1,35 +1,36 @@
 import express from 'express';
-import pool from './db.js'
+import cors from 'cors';
+import pool from './db.js';
 import { calculateTransferTotals } from './fee.js';
 
 const app = express();
+app.use(cors());
 app.use(express.json());
 
+const router = express.Router();
+const VALID_STATUSES = ['PENDING', 'PAID', 'FAILED', 'CANCELLED'];
 
-const VALID_STATUSES = ['PENDING', 'PAID', 'FAILED', 'CANCELLED']
-
-// helper to parse positive integer IDs
 function parseId(value) {
-    const num = Number(value)
-    return Number.isInteger(num) && num > 0 ? num : null
+  const num = Number(value);
+  return Number.isInteger(num) && num > 0 ? num : null;
 }
 
-// helper to format DB row numeric strings cleanly
 function formatTransfer(row) {
-    return {
-        id: row.id,
-        customerId: row.customer_id,
-        recipientId: row.recipient_id,
-        amount: Number(row.amount),
-        fee: Number(row.fee),
-        total: Number(row.total),
-        status: row.status,
-        createdAt: row.created_at
-    }
+  return {
+    id: row.id,
+    customerId: row.customer_id,
+    recipientId: row.recipient_id,
+    recipientName: row.recipient_name || undefined,
+    amount: Number(row.amount),
+    fee: Number(row.fee),
+    total: Number(row.total),
+    status: row.status,
+    createdAt: row.created_at,
+  };
 }
 
 // 1. GET /health
-app.get('/health', async (req, res) => {
+router.get('/health', async (req, res) => {
     try {
         await pool.query('SELECT 1');
         return res.status(200).json({ status: 'ok' });
@@ -42,7 +43,7 @@ app.get('/health', async (req, res) => {
 });
 
 // 2. POST /transfers
-app.post('/transfers', async (req, res, next) => {
+router.post('/transfers', async (req, res, next) => {
     try {
         const customerId = parseId(req.body?.customerId);
         const recipientId = parseId(req.body?.recipientId);
@@ -102,7 +103,7 @@ app.post('/transfers', async (req, res, next) => {
 });
 
 // 3. GET /transfers/:id
-app.get('/transfers/:id', async (req, res) => {
+router.get('/transfers/:id', async (req, res) => {
     try {
         const transferId = parseId(req.params.id);
         if (!transferId) {
@@ -125,7 +126,7 @@ app.get('/transfers/:id', async (req, res) => {
 });
 
 // 4. PATCH /transfers/:id/cancel
-app.patch('/transfers/:id/cancel', async (req, res, next) => {
+router.patch('/transfers/:id/cancel', async (req, res, next) => {
     try {
         const transferId = parseId(req.params.id);
         if (!transferId) {
@@ -164,7 +165,7 @@ app.patch('/transfers/:id/cancel', async (req, res, next) => {
 });
 
 // 5. GET /customers/:id/transfers
-app.get('/customers/:id/transfers', async (req, res, next) => {
+router.get('/customers/:id/transfers', async (req, res, next) => {
     try {
         const customerId = parseId(req.params.id);
         if (!customerId) {
@@ -207,10 +208,49 @@ app.get('/customers/:id/transfers', async (req, res, next) => {
     }
 });
 
+router.get('/customers', async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, full_name, email FROM customers ORDER BY id ASC'
+    );
+    return res.status(200).json(
+      result.rows.map((r) => ({ id: r.id, fullName: r.full_name, email: r.email }))
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/customers/:id/recipients', async (req, res, next) => {
+  try {
+    const customerId = parseId(req.params.id);
+    if (!customerId) {
+      return res.status(400).json({ error: 'Invalid customer ID.' });
+    }
+
+    const result = await pool.query(
+      'SELECT id, full_name, account_number FROM recipients WHERE customer_id = $1 ORDER BY id ASC',
+      [customerId]
+    );
+    return res.status(200).json(
+      result.rows.map((r) => ({
+        id: r.id,
+        fullName: r.full_name,
+        accountNumber: r.account_number,
+      }))
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Global error handler
+app.use('/', router);
+app.use('/api', router);
+
 app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(500).json({ error: 'Internal server error.' });
+  console.error(err);
+  res.status(500).json({ error: 'Internal server error.' });
 });
 
 export default app;
